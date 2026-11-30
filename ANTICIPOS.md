@@ -169,13 +169,20 @@ Validaciones adicionales:
 - Verificado: columna `es_anticipo`, vistas `vw_anticipos` y `vw_anticipos_cliente`.
 - Anticipos existentes antes de la migración: **0**.
 
-### 7.3 Pendiente
+### 7.3 Despliegue y verificación
 
-1. Desplegar backend y frontend.
-2. Verificar salud del backend, frontend y dominio.
-3. Confirmar que los endpoints sin token devuelven `401`.
-4. Confirmar 0 residuos de prueba.
-5. Commit y push de `maxan-db` y `maxan-erp`.
+- `maxan-erp` actualizado a `6dd09a8` y desplegado con `deploy.sh`.
+- Backend: `200` y `{"status":"ok","db":"connected"}`.
+- Frontend: `200` en `127.0.0.1:8084`.
+- Dominio `https://erp.maxansistemas.com`: `200`.
+- `GET /api/cartera/anticipos` sin token: `401`.
+- `GET /api/cartera/anticipos` con JWT de prueba: `[]` (sin datos de prueba).
+- `GET /api/cartera/pagos` incluye `es_anticipo: false` en pagos normales.
+- Sin residuos de prueba en producción.
+
+**Nota preexistente:** el healthcheck de `maxan-frontend` usa `localhost:80`, que resuelve a
+IPv6 (`[::1]`) dentro del contenedor y marca `unhealthy`, aunque nginx responde `200` por
+IPv4. Este comportamiento es anterior a anticipos y no se modificó en este trabajo.
 
 Producción: `maxan_db` en `149.130.171.164`. Contenedores ERP:
 `maxan-backend` y `maxan-frontend`.
