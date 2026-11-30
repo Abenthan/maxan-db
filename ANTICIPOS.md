@@ -180,9 +180,11 @@ Validaciones adicionales:
 - `GET /api/cartera/pagos` incluye `es_anticipo: false` en pagos normales.
 - Sin residuos de prueba en producción.
 
-**Nota preexistente:** el healthcheck de `maxan-frontend` usa `localhost:80`, que resuelve a
-IPv6 (`[::1]`) dentro del contenedor y marca `unhealthy`, aunque nginx responde `200` por
-IPv4. Este comportamiento es anterior a anticipos y no se modificó en este trabajo.
+**Healthcheck del frontend resuelto:** el `Dockerfile` usaba `http://localhost:80/`, que
+dentro del contenedor resuelve a IPv6 (`[::1]`) mientras nginx escucha en IPv4, por lo que
+Docker marcaba `maxan-frontend` como `unhealthy` aunque servía `200`. Se cambió a
+`http://127.0.0.1:80/` (commit `e8bf434`), se reconstruyó el contenedor en producción y
+ahora aparece `healthy` con `FailingStreak: 0`. Backend y base de datos no se modificaron.
 
 Producción: `maxan_db` en `149.130.171.164`. Contenedores ERP:
 `maxan-backend` y `maxan-frontend`.
