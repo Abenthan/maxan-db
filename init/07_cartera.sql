@@ -62,6 +62,7 @@ CREATE TABLE cartera.pagos (
     anulado boolean DEFAULT false NOT NULL,
     created_at timestamp without time zone DEFAULT now(),
     updated_at timestamp without time zone DEFAULT now(),
+    es_anticipo boolean DEFAULT false NOT NULL,
     CONSTRAINT pagos_valor_total_check CHECK ((valor_total > (0)::numeric))
 );
 CREATE SEQUENCE cartera.pagos_id_seq
@@ -89,6 +90,7 @@ CREATE INDEX idx_pago_aplicaciones_pago ON cartera.pago_aplicaciones USING btree
 CREATE INDEX idx_pago_aplicaciones_venta ON cartera.pago_aplicaciones USING btree (venta_id);
 CREATE INDEX idx_pagos_cliente ON cartera.pagos USING btree (cliente_id);
 CREATE INDEX idx_pagos_fecha ON cartera.pagos USING btree (fecha_pago);
+CREATE INDEX idx_pagos_anticipos ON cartera.pagos USING btree (cliente_id, fecha_pago) WHERE ((es_anticipo AND (NOT anulado)));
 CREATE TRIGGER trg_pago_aplicaciones_actualizar_saldo AFTER INSERT OR DELETE ON cartera.pago_aplicaciones FOR EACH ROW EXECUTE FUNCTION cartera.fn_actualizar_saldo();
 CREATE TRIGGER trg_pagos_updated_at BEFORE UPDATE ON cartera.pagos FOR EACH ROW EXECUTE FUNCTION facturacion.fn_set_updated_at();
 ALTER TABLE ONLY cartera.pago_aplicaciones
