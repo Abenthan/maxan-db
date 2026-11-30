@@ -190,6 +190,28 @@ CREATE SEQUENCE helpdesk.recursos_id_seq
     NO MAXVALUE
     CACHE 1;
 ALTER SEQUENCE helpdesk.recursos_id_seq OWNED BY helpdesk.recursos.id;
+CREATE TABLE helpdesk.reportes_caso (
+    id integer NOT NULL,
+    "numeroReporte" integer NOT NULL,
+    "idCaso" integer NOT NULL,
+    created_at timestamp with time zone DEFAULT now()
+);
+CREATE SEQUENCE helpdesk.reportes_caso_id_seq
+    AS integer
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+ALTER SEQUENCE helpdesk.reportes_caso_id_seq OWNED BY helpdesk.reportes_caso.id;
+CREATE SEQUENCE helpdesk.reportes_caso_numero_seq
+    AS integer
+    START WITH 1000
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+ALTER SEQUENCE helpdesk.reportes_caso_numero_seq OWNED BY helpdesk.reportes_caso."numeroReporte";
 CREATE TABLE helpdesk.tipos_detalle (
     id integer NOT NULL,
     nombre character varying(50) NOT NULL,
@@ -224,6 +246,8 @@ ALTER TABLE ONLY helpdesk.categorias_mantenimiento ALTER COLUMN id SET DEFAULT n
 ALTER TABLE ONLY helpdesk.mantenimiento_detalles ALTER COLUMN id SET DEFAULT nextval('helpdesk.mantenimiento_detalles_id_seq'::regclass);
 ALTER TABLE ONLY helpdesk.mantenimientos ALTER COLUMN id SET DEFAULT nextval('helpdesk.mantenimientos_id_seq'::regclass);
 ALTER TABLE ONLY helpdesk.recursos ALTER COLUMN id SET DEFAULT nextval('helpdesk.recursos_id_seq'::regclass);
+ALTER TABLE ONLY helpdesk.reportes_caso ALTER COLUMN id SET DEFAULT nextval('helpdesk.reportes_caso_id_seq'::regclass);
+ALTER TABLE ONLY helpdesk.reportes_caso ALTER COLUMN "numeroReporte" SET DEFAULT nextval('helpdesk.reportes_caso_numero_seq'::regclass);
 ALTER TABLE ONLY helpdesk.tipos_detalle ALTER COLUMN id SET DEFAULT nextval('helpdesk.tipos_detalle_id_seq'::regclass);
 ALTER TABLE ONLY helpdesk.tipos_recurso ALTER COLUMN id SET DEFAULT nextval('helpdesk.tipos_recurso_id_seq'::regclass);
 ALTER TABLE ONLY helpdesk.caso_detalles
@@ -252,6 +276,11 @@ ALTER TABLE ONLY helpdesk.recursos
     ADD CONSTRAINT recursos_pkey PRIMARY KEY (id);
 ALTER TABLE ONLY helpdesk.recursos
     ADD CONSTRAINT recursos_serial_key UNIQUE (serial);
+ALTER TABLE ONLY helpdesk.reportes_caso
+    ADD CONSTRAINT reportes_caso_pkey PRIMARY KEY (id);
+ALTER TABLE ONLY helpdesk.reportes_caso
+    ADD CONSTRAINT reportes_caso_numero_key UNIQUE ("numeroReporte");
+CREATE INDEX idx_reportes_caso_caso ON helpdesk.reportes_caso USING btree ("idCaso");
 ALTER TABLE ONLY helpdesk.tipos_detalle
     ADD CONSTRAINT tipos_detalle_nombre_key UNIQUE (nombre);
 ALTER TABLE ONLY helpdesk.tipos_detalle
@@ -287,3 +316,5 @@ ALTER TABLE ONLY helpdesk.mantenimientos
     ADD CONSTRAINT mantenimientos_categoria_id_fkey FOREIGN KEY (categoria_id) REFERENCES helpdesk.categorias_mantenimiento(id);
 ALTER TABLE ONLY helpdesk.mantenimientos
     ADD CONSTRAINT mantenimientos_recurso_id_fkey FOREIGN KEY (recurso_id) REFERENCES helpdesk.recursos(id);
+ALTER TABLE ONLY helpdesk.reportes_caso
+    ADD CONSTRAINT reportes_caso_caso_fkey FOREIGN KEY ("idCaso") REFERENCES helpdesk.casos(id) ON DELETE CASCADE;

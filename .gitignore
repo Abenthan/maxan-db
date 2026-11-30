@@ -9,6 +9,7 @@
 # Backups de BD (binarios pg_dump; se regeneran, no se versionan)
 # Mantener backups/ con .gitkeep si se quiere conservar la carpeta.
 backups/*.sql
+backups/*.dump
 
 # Editor / OS
 .vscode/

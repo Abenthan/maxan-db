@@ -90,36 +90,109 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION cartera.fn_actualizar_saldo() RETURNS trigger
+CREATE FUNCTION cartera.fn_recalcular_saldo(p_venta_id integer) RETURNS void
     LANGUAGE plpgsql
     AS $$
 DECLARE
-    v_total_pagado      NUMERIC(18,2);
-    v_valor_venta       NUMERIC(18,2);
-    v_total_retenciones NUMERIC(18,2);
-    v_venta_id          INT;
+    v_valor      numeric(18,2);
+    v_nc         numeric(18,2);
+    v_pagado     numeric(18,2);
+    v_retencion  numeric(18,2);
+    v_neto       numeric(18,2);
 BEGIN
-    v_venta_id := COALESCE(NEW.venta_id, OLD.venta_id);
+    SELECT v.valor_a_pagar,
+           COALESCE(v.valor_notas_credito, 0),
+           COALESCE(v.valor_retencion_fuente, 0)
+      INTO v_valor, v_nc, v_retencion
+      FROM facturacion.ventas v
+     WHERE v.id = p_venta_id;
 
-    SELECT v.valor_a_pagar INTO v_valor_venta
-    FROM facturacion.ventas v WHERE v.id = v_venta_id;
+    IF NOT FOUND THEN
+        RETURN;
+    END IF;
 
-    SELECT COALESCE(SUM(pa.valor_aplicado), 0) INTO v_total_pagado
-    FROM cartera.pago_aplicaciones pa WHERE pa.venta_id = v_venta_id;
+    SELECT COALESCE(SUM(pa.valor_aplicado), 0)
+      INTO v_pagado
+      FROM cartera.pago_aplicaciones pa
+     WHERE pa.venta_id = p_venta_id;
 
-    SELECT COALESCE(v.valor_retencion_fuente, 0) INTO v_total_retenciones
-    FROM facturacion.ventas v WHERE v.id = v_venta_id;
+    v_neto := v_valor - v_nc;
 
     UPDATE facturacion.ventas
-    SET saldo_pendiente = GREATEST(v_valor_venta - v_total_pagado - v_total_retenciones, 0),
-        estado = CASE
-            WHEN v_total_pagado + v_total_retenciones >= v_valor_venta THEN 'pagada'
-            WHEN v_total_pagado > 0 THEN 'pagada_parcial'
-            ELSE 'pendiente_pago'
-        END
-    WHERE id = v_venta_id
-      AND estado NOT IN ('anulada', 'rechazada');
+       SET saldo_pendiente = GREATEST(v_neto - v_pagado - v_retencion, 0),
+           estado = CASE
+               WHEN v_nc > 0 AND v_neto <= 0 THEN 'nota_credito_total'
+               WHEN v_pagado + v_retencion >= v_neto THEN 'pagada'
+               WHEN v_pagado > 0 THEN 'pagada_parcial'
+               ELSE 'pendiente_pago'
+           END
+     WHERE id = p_venta_id
+       AND estado NOT IN ('anulada', 'rechazada');
+END;
+$$;
 
+CREATE FUNCTION cartera.fn_actualizar_saldo() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+    PERFORM cartera.fn_recalcular_saldo(COALESCE(NEW.venta_id, OLD.venta_id));
     RETURN COALESCE(NEW, OLD);
+END;
+$$;
+
+CREATE FUNCTION compras.fn_recalcular_total_nc() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+DECLARE
+    v_ids integer[] := '{}';
+BEGIN
+    IF TG_OP <> 'DELETE' AND NEW.factura_compra_id IS NOT NULL THEN
+        v_ids := array_append(v_ids, NEW.factura_compra_id);
+    END IF;
+    IF TG_OP <> 'INSERT' AND OLD.factura_compra_id IS NOT NULL THEN
+        v_ids := array_append(v_ids, OLD.factura_compra_id);
+    END IF;
+
+    UPDATE compras.facturas_compra f
+       SET valor_notas_credito = (
+               SELECT COALESCE(SUM(nc.valor_total), 0)
+                 FROM compras.notas_credito_compra nc
+                WHERE nc.factura_compra_id = f.id
+                  AND nc.estado = 'aplicada'
+           )
+     WHERE f.id = ANY (v_ids);
+
+    RETURN NULL;
+END;
+$$;
+
+CREATE FUNCTION facturacion.fn_recalcular_total_nc() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+DECLARE
+    v_ids integer[] := '{}';
+    v_id  integer;
+BEGIN
+    IF TG_OP <> 'DELETE' AND NEW.venta_id IS NOT NULL THEN
+        v_ids := array_append(v_ids, NEW.venta_id);
+    END IF;
+    IF TG_OP <> 'INSERT' AND OLD.venta_id IS NOT NULL THEN
+        v_ids := array_append(v_ids, OLD.venta_id);
+    END IF;
+
+    UPDATE facturacion.ventas v
+       SET valor_notas_credito = (
+               SELECT COALESCE(SUM(nc.valor_total), 0)
+                 FROM facturacion.notas_credito_venta nc
+                WHERE nc.venta_id = v.id
+                  AND nc.estado = 'aplicada'
+           )
+     WHERE v.id = ANY (v_ids);
+
+    FOREACH v_id IN ARRAY v_ids LOOP
+        PERFORM cartera.fn_recalcular_saldo(v_id);
+    END LOOP;
+
+    RETURN NULL;
 END;
 $$;

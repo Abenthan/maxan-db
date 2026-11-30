@@ -17,7 +17,7 @@ JOIN usuarios.permisos p ON p.codigo IN (
     'compras.ver','compras.crear','inventario.ver','inventario.gestionar',
     'cartera.ver','cartera.gestionar','terceros.ver','terceros.gestionar',
     'utilidad.ver','usuarios.gestionar','helpdesk.ver','helpdesk.gestionar',
-    'helpdesk.casos.ver','helpdesk.casos.gestionar'
+    'helpdesk.casos.ver','helpdesk.casos.gestionar','notas_credito.ver','notas_credito.gestionar','tienda.gestionar'
 )
 WHERE r.nombre = 'Administrador'
 ON CONFLICT (rol_id, permiso_id) DO NOTHING;
@@ -32,7 +32,7 @@ JOIN usuarios.permisos p ON p.codigo IN (
     'compras.ver','compras.crear','inventario.ver','inventario.gestionar',
     'cartera.ver','cartera.gestionar','terceros.ver','terceros.gestionar',
     'utilidad.ver','helpdesk.ver','helpdesk.gestionar',
-    'helpdesk.casos.ver','helpdesk.casos.gestionar'
+    'helpdesk.casos.ver','helpdesk.casos.gestionar','notas_credito.ver','notas_credito.gestionar','tienda.gestionar'
 )
 WHERE r.nombre = 'Operador'
 ON CONFLICT (rol_id, permiso_id) DO NOTHING;
@@ -44,7 +44,7 @@ FROM usuarios.roles r
 JOIN usuarios.permisos p ON p.codigo IN (
     'dashboard.ver','facturas.ver','ventas.ver','productos.ver','gastos.ver',
     'compras.ver','inventario.ver','cartera.ver','terceros.ver','utilidad.ver',
-    'helpdesk.ver','helpdesk.casos.ver'
+    'helpdesk.ver','helpdesk.casos.ver','notas_credito.ver'
 )
 WHERE r.nombre = 'Consultor'
 ON CONFLICT (rol_id, permiso_id) DO NOTHING;

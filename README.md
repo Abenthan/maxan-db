@@ -54,6 +54,14 @@ la misma imagen arranca desde cero (p.ej. `docker compose down -v && up`).
   un contenedor también vale **postgres:18-alpine** (elige el más nuevo). 
   El `init/` NO lleva datos (solo estructura) — los seeds van en `seeds/`.
 
+## Seeds (permisos)
+
+`seeds/01_permisos.sql` crea los permisos del sistema y `seeds/03_roles_permisos.sql` los asigna a
+los roles. Además de los permisos del ERP y helpdesk, incluye **`tienda.gestionar` (id `2606`)** —
+usado por el módulo Tienda del ERP (`/gestionTienda`) para ver/crear/editar productos publicados en
+`tienda.productos_venta` (asignado a Administrador y Operador). Tras aplicarlo, los usuarios deben
+**cerrar sesión y volver a entrar**: los permisos viajan dentro del JWT (8h) y no se refrescan solos.
+
 ## Reparto de esquemas por servicio
 
 | Schema        | Dueño principal      | También usado por |
@@ -75,7 +83,7 @@ Ya aplicada en los 3 proyectos:
 - **ERP** `maxan-erp/docker-compose.dev.yml` y `docker-compose.prod.yml` montan
   `../maxan-db/init:/docker-entrypoint-initdb.d`. Clonar `maxan-db` como proyecto hermano.
 - **Auth** `maxan-auth` y **Tienda** `maxan-tienda`: ya **no** traen `db/` propio; comparten
-  el de aquí. Auth reutiliza `usuarios.sesiones` (en `init/01_usuarios.sql`); Tienda
+  el de aquí. Auth reutiliza `usuarios.sesiones` y, desde WP-21, `usuarios.password_reset_tokens` (ambas en `init/01_usuarios.sql`; para BD existentes aplicar `28_password_reset_tokens.sql`). Tienda
   aporta `init/09_tienda.sql` (schema `tienda`).
 - Los `db/` locales de `maxan-erp`, `maxan-auth` y `maxan-tienda` fueron **eliminados**
   de los repos; el del ERP quedó archivado como referencia en `legacy/`.

@@ -111,10 +111,27 @@ CREATE TABLE usuarios.usuarios_roles (
     usuario_id integer NOT NULL,
     rol_id integer NOT NULL
 );
+CREATE SEQUENCE usuarios.password_reset_tokens_id_seq
+    AS integer
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+CREATE TABLE usuarios.password_reset_tokens (
+    id integer NOT NULL,
+    usuario_id integer NOT NULL,
+    token_hash character varying(64) NOT NULL,
+    expires_at timestamp with time zone NOT NULL,
+    used_at timestamp with time zone,
+    created_at timestamp with time zone DEFAULT now() NOT NULL
+);
+ALTER SEQUENCE usuarios.password_reset_tokens_id_seq OWNED BY usuarios.password_reset_tokens.id;
 ALTER TABLE ONLY usuarios.empresas ALTER COLUMN id SET DEFAULT nextval('usuarios.empresas_id_seq'::regclass);
 ALTER TABLE ONLY usuarios.permisos ALTER COLUMN id SET DEFAULT nextval('usuarios.permisos_id_seq'::regclass);
 ALTER TABLE ONLY usuarios.roles ALTER COLUMN id SET DEFAULT nextval('usuarios.roles_id_seq'::regclass);
 ALTER TABLE ONLY usuarios.sesiones ALTER COLUMN id SET DEFAULT nextval('usuarios.sesiones_id_seq'::regclass);
+ALTER TABLE ONLY usuarios.password_reset_tokens ALTER COLUMN id SET DEFAULT nextval('usuarios.password_reset_tokens_id_seq'::regclass);
 ALTER TABLE ONLY usuarios.usuarios ALTER COLUMN id SET DEFAULT nextval('usuarios.usuarios_id_seq'::regclass);
 ALTER TABLE ONLY usuarios.empresas
     ADD CONSTRAINT empresas_nit_key UNIQUE (nit);
@@ -124,6 +141,10 @@ ALTER TABLE ONLY usuarios.permisos
     ADD CONSTRAINT permisos_codigo_key UNIQUE (codigo);
 ALTER TABLE ONLY usuarios.permisos
     ADD CONSTRAINT permisos_pkey PRIMARY KEY (id);
+ALTER TABLE ONLY usuarios.password_reset_tokens
+    ADD CONSTRAINT password_reset_tokens_pkey PRIMARY KEY (id);
+ALTER TABLE ONLY usuarios.password_reset_tokens
+    ADD CONSTRAINT password_reset_tokens_token_hash_key UNIQUE (token_hash);
 ALTER TABLE ONLY usuarios.roles
     ADD CONSTRAINT roles_nombre_key UNIQUE (nombre);
 ALTER TABLE ONLY usuarios.roles_permisos
@@ -142,6 +163,8 @@ ALTER TABLE ONLY usuarios.usuarios
     ADD CONSTRAINT usuarios_username_key UNIQUE (username);
 CREATE INDEX idx_sesiones_token_hash ON usuarios.sesiones USING btree (token_hash);
 CREATE INDEX idx_sesiones_usuario_id ON usuarios.sesiones USING btree (usuario_id);
+CREATE INDEX idx_password_reset_tokens_usuario ON usuarios.password_reset_tokens USING btree (usuario_id, created_at DESC);
+CREATE INDEX idx_password_reset_tokens_expires ON usuarios.password_reset_tokens USING btree (expires_at);
 CREATE TRIGGER trg_empresas_updated_at BEFORE UPDATE ON usuarios.empresas FOR EACH ROW EXECUTE FUNCTION facturacion.fn_set_updated_at();
 CREATE TRIGGER trg_usuarios_updated_at BEFORE UPDATE ON usuarios.usuarios FOR EACH ROW EXECUTE FUNCTION facturacion.fn_set_updated_at();
 ALTER TABLE ONLY usuarios.roles_permisos
@@ -150,6 +173,8 @@ ALTER TABLE ONLY usuarios.roles_permisos
     ADD CONSTRAINT roles_permisos_rol_id_fkey FOREIGN KEY (rol_id) REFERENCES usuarios.roles(id) ON DELETE CASCADE;
 ALTER TABLE ONLY usuarios.sesiones
     ADD CONSTRAINT sesiones_usuario_id_fkey FOREIGN KEY (usuario_id) REFERENCES usuarios.usuarios(id) ON DELETE CASCADE;
+ALTER TABLE ONLY usuarios.password_reset_tokens
+    ADD CONSTRAINT password_reset_tokens_usuario_id_fkey FOREIGN KEY (usuario_id) REFERENCES usuarios.usuarios(id) ON DELETE CASCADE;
 ALTER TABLE ONLY usuarios.usuarios
     ADD CONSTRAINT usuarios_empresa_id_fkey FOREIGN KEY (empresa_id) REFERENCES usuarios.empresas(id);
 ALTER TABLE ONLY usuarios.usuarios_roles

@@ -30,6 +30,11 @@ VALUES
     (116,  'helpdesk.gestionar',       'Crear/editar recursos y mantenimientos','Puede gestionar recursos y mantenimientos',      'Helpdesk'),
     (516,  'helpdesk.casos.ver',       'Ver casos de soporte',                  'Puede ver casos de soporte',                     'Helpdesk'),
     (517,  'helpdesk.casos.gestionar', 'Crear/editar/cerrar casos de soporte',  'Puede gestionar casos de soporte',               'Helpdesk'),
+    (518,  'helpdesk.reportes.ver',    'Ver reportes de casos',                 'Puede ver los reportes de casos',                'Helpdesk'),
+    (519,  'helpdesk.reportes.gestionar', 'Crear reportes de casos',            'Puede crear reportes de casos',                  'Helpdesk'),
+    (520,  'notas_credito.ver',          'Ver notas crédito',                   'Puede consultar notas crédito de compra y venta', 'Notas crédito'),
+    (521,  'notas_credito.gestionar',    'Gestionar notas crédito',              'Puede registrar, vincular y anular notas crédito', 'Notas crédito'),
     (2604, 'tienda.perfil',            'Ver perfil de cliente',                 'Puede ver su perfil de cliente de la tienda',    'Tienda'),
-    (2605, 'tienda.pedidos',           'Ver y gestionar pedidos',               'Puede ver y gestionar sus pedidos de la tienda', 'Tienda')
+    (2605, 'tienda.pedidos',           'Ver y gestionar pedidos',               'Puede ver y gestionar sus pedidos de la tienda', 'Tienda'),
+    (2606, 'tienda.gestionar',         'Gestionar productos de la tienda',      'Puede ver, crear y editar productos en venta de la tienda', 'Tienda')
 ON CONFLICT (codigo) DO NOTHING;

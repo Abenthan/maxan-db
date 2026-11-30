@@ -48,9 +48,34 @@ Para no fallar al crear:
 - **Auth (`maxan-auth`)**: usa `usuarios` (identidad, `sesiones`). No crea schema propio.
 - **Tienda (`maxan-tienda`)**: usa `usuarios` (identidad) e `inventario` (catálogo);
   crea su propio schema `tienda` (catálogo de venta, cotizaciones). No modifica los del ERP.
+- **CRM (`maxan-crm`, por developar)**: será el dueño de un schema `crm` (oportunidades,
+  clientes comerciales, seguimientos). **No se crea ahora**: el módulo de cotizaciones de la
+  tienda **no se migra** a `crm`.
 
 Regla de encaje: **un schema lo modifica solo su dueño.** Tienda nunca toca `inventario`
 más que en SELECT; solo crea/administra `tienda.*`.
+
+### 5.1. Frontera `tienda` ↔ `crm` (por qué las cotizaciones NO se mueven)
+
+Decisión taken en la normalización de la tienda (2026-10-21):
+
+- `tienda.cotizaciones` es el **artefacto comercial de la tienda**: nace del carrito del cliente
+  (`POST /api/pedidos`), se confirma o cancela y lo consume el asesor desde el ERP. Su ciclo de
+  vida es corto y su dueño es la tienda.
+- `crm` (futuro) modela la **relación comercial de largo plazo**: oportunidades, cliente, etapas
+  y seguimiento. Su dueño será `maxan-crm`.
+- Por tanto **no se mueve `tienda.cotizaciones` a `crm`**. Un registro de CRM es la entidad
+  maid; una cotización es una **solicitud transaccional** — moverla obligaría a duplicar el
+  estado (`pendiente|confirmada|cancelada`) y a sincronizar dos schemas, sin ganar nada.
+- Cuando exista el CRM, la integración va por el **webhook a n8n** ya definido
+  (`{evento:'cotizacion.creada', cotizacion:{...}}`) y, si hace falta, una vista de lectura
+  (`crm` leyendo `tienda.cotizaciones`) — **nunca** la tienda escribiendo en `crm`.
+- Las **notificaciones** (aviso al cliente, avisos de CRM, n8n/Telegram) pertenecen al CRM o a
+  la integración; la tienda solo genera el evento.
+
+Consecuencia práctica: `tienda.productos_venta` **se queda en `tienda`** (precio y visibilidad
+de venta son de la tienda; el ERP la administra por `/gestionTienda`) y `tienda.cotizaciones`
+continúa siendo el registro de la solicitud, con su estado y su responsable.
 
 ## Alternativas descartadas
 

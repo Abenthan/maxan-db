@@ -32,7 +32,9 @@ CREATE VIEW facturacion.vw_facturas_resumen AS
     v.estado,
     v.codigo_respuesta_dian,
     v.estado_validacion_dian,
-    v.observaciones
+    v.observaciones,
+    COALESCE(v.valor_notas_credito, (0)::numeric) AS valor_notas_credito,
+    (v.valor_a_pagar - COALESCE(v.valor_notas_credito, (0)::numeric)) AS valor_neto
    FROM ((facturacion.ventas v
      JOIN generales.terceros e ON ((e.id = v.emisor_id)))
      JOIN generales.terceros r ON ((r.id = v.receptor_id)));
@@ -40,13 +42,15 @@ CREATE VIEW facturacion.vw_facturas_resumen AS
 CREATE VIEW facturacion.vw_utilidad_items AS
  SELECT fi.id AS venta_item_id,
     fi.descripcion,
-    fi.valor_linea,
+    (fi.valor_linea - COALESCE(nc.valor_linea, (0)::numeric))::numeric(18,2) AS valor_linea,
     fi.producto_id,
     COALESCE(v.valor_retencion_fuente, (0)::numeric) AS valor_retencion_fuente,
     COALESCE(sal.costo_inventario, (0)::numeric) AS costo_inventario,
     COALESCE(gd.costo_directo, (0)::numeric) AS costo_directo,
-    (((fi.valor_linea - COALESCE(sal.costo_inventario, (0)::numeric)) - COALESCE(gd.costo_directo, (0)::numeric)) - COALESCE(v.valor_retencion_fuente, (0)::numeric)) AS utilidad
-   FROM (((facturacion.ventas_items fi
+    ((((fi.valor_linea - COALESCE(nc.valor_linea, (0)::numeric)) - COALESCE(sal.costo_inventario, (0)::numeric)) - COALESCE(gd.costo_directo, (0)::numeric)) - COALESCE(v.valor_retencion_fuente, (0)::numeric)) AS utilidad,
+    fi.valor_linea AS valor_linea_bruto,
+    COALESCE(nc.valor_linea, (0)::numeric) AS valor_notas_credito
+   FROM ((((facturacion.ventas_items fi
      JOIN facturacion.ventas v ON ((v.id = fi.venta_id)))
      LEFT JOIN ( SELECT salidas.factura_item_id,
             sum(salidas.costo_total) AS costo_inventario
@@ -56,7 +60,13 @@ CREATE VIEW facturacion.vw_utilidad_items AS
             sum(gastos.valor_total) AS costo_directo
            FROM gastos.gastos
           WHERE (gastos.venta_item_id IS NOT NULL)
-          GROUP BY gastos.venta_item_id) gd ON ((gd.venta_item_id = fi.id)));
+          GROUP BY gastos.venta_item_id) gd ON ((gd.venta_item_id = fi.id)))
+     LEFT JOIN ( SELECT nci.venta_item_id,
+            sum(nci.valor_linea) AS valor_linea
+           FROM (facturacion.notas_credito_venta_items nci
+             JOIN facturacion.notas_credito_venta n ON (((n.id = nci.nota_credito_id) AND ((n.estado)::text = 'aplicada'::text))))
+          WHERE (nci.venta_item_id IS NOT NULL)
+          GROUP BY nci.venta_item_id) nc ON ((nc.venta_item_id = fi.id)));
 
 CREATE VIEW inventario.vw_stock_disponible AS
  SELECT p.id AS producto_id,
@@ -83,9 +93,14 @@ CREATE VIEW inventario.vw_utilidad_productos AS
            FROM inventario.entradas e
           GROUP BY e.producto_id) compras ON ((compras.producto_id = p.id)))
      LEFT JOIN ( SELECT s.producto_id,
-            sum(vi.valor_linea) AS ingreso_ventas
-           FROM (inventario.salidas s
+            (sum(vi.valor_linea) - COALESCE(sum(nc.valor_linea), (0)::numeric)) AS ingreso_ventas
+           FROM ((inventario.salidas s
              JOIN facturacion.ventas_items vi ON ((vi.id = s.factura_item_id)))
+             LEFT JOIN ( SELECT nci.venta_item_id,
+                    sum(nci.valor_linea) AS valor_linea
+                   FROM (facturacion.notas_credito_venta_items nci
+                     JOIN facturacion.notas_credito_venta n ON (((n.id = nci.nota_credito_id) AND ((n.estado)::text = 'aplicada'::text))))
+                  GROUP BY nci.venta_item_id) nc ON ((nc.venta_item_id = vi.id)))
           GROUP BY s.producto_id) ventas ON ((ventas.producto_id = p.id)))
      LEFT JOIN ( SELECT g.producto_id,
             sum(g.valor_total) AS otros_costos
@@ -102,19 +117,21 @@ CREATE VIEW cartera.vw_cartera_activa AS
     v.fecha_vencimiento_pago,
     v.valor_a_pagar,
     v.valor_retencion_fuente,
-    (v.valor_a_pagar - COALESCE(v.saldo_pendiente, (0)::numeric)) AS total_pagado,
+    ((v.valor_a_pagar - COALESCE(v.valor_notas_credito, (0)::numeric)) - COALESCE(v.saldo_pendiente, (0)::numeric)) AS total_pagado,
     COALESCE(v.saldo_pendiente, v.valor_a_pagar) AS saldo_pendiente,
     t.id AS cliente_id,
     t.razon_social AS cliente,
     t.numero_documento AS nit_cliente,
     v.estado,
         CASE
+            WHEN ((COALESCE(v.valor_notas_credito, (0)::numeric) > (0)::numeric) AND ((v.valor_a_pagar - COALESCE(v.valor_notas_credito, (0)::numeric)) <= (0)::numeric)) THEN 'Nota crédito'::text
             WHEN (COALESCE(v.saldo_pendiente, v.valor_a_pagar) <= (0)::numeric) THEN 'Pagada'::text
             WHEN (v.fecha_vencimiento_pago IS NULL) THEN 'Sin vencimiento'::text
             WHEN (CURRENT_DATE > v.fecha_vencimiento_pago) THEN 'Vencida'::text
             ELSE 'Al día'::text
         END AS estado_cartera,
         CASE
+            WHEN ((COALESCE(v.valor_notas_credito, (0)::numeric) > (0)::numeric) AND ((v.valor_a_pagar - COALESCE(v.valor_notas_credito, (0)::numeric)) <= (0)::numeric)) THEN 0
             WHEN (COALESCE(v.saldo_pendiente, v.valor_a_pagar) <= (0)::numeric) THEN 0
             WHEN (v.fecha_vencimiento_pago IS NULL) THEN 0
             WHEN (CURRENT_DATE <= v.fecha_vencimiento_pago) THEN 0
@@ -122,7 +139,9 @@ CREATE VIEW cartera.vw_cartera_activa AS
             WHEN ((CURRENT_DATE - v.fecha_vencimiento_pago) <= 60) THEN 60
             WHEN ((CURRENT_DATE - v.fecha_vencimiento_pago) <= 90) THEN 90
             ELSE 999
-        END AS dias_vencida
+        END AS dias_vencida,
+    COALESCE(v.valor_notas_credito, (0)::numeric) AS valor_notas_credito,
+    (v.valor_a_pagar - COALESCE(v.valor_notas_credito, (0)::numeric)) AS valor_neto
    FROM (facturacion.ventas v
      JOIN generales.terceros t ON ((t.id = v.receptor_id)))
   WHERE ((v.estado)::text <> ALL ((ARRAY['anulada'::character varying, 'rechazada'::character varying])::text[]))
@@ -136,7 +155,9 @@ CREATE VIEW cartera.vw_pago_detalle AS
     pa.created_at AS fecha_aplicacion,
     v.numero_completo AS factura_numero,
     v.fecha_emision AS factura_fecha,
-    v.valor_a_pagar AS factura_valor
+    (v.valor_a_pagar - COALESCE(v.valor_notas_credito, (0)::numeric))::numeric(18,2) AS factura_valor,
+    v.valor_a_pagar AS factura_valor_bruto,
+    COALESCE(v.valor_notas_credito, (0)::numeric) AS factura_notas_credito
    FROM (cartera.pago_aplicaciones pa
      JOIN facturacion.ventas v ON ((v.id = pa.venta_id)));
 

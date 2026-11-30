@@ -86,3 +86,24 @@ ALTER TABLE ONLY helpdesk.mantenimientos
 
 ALTER TABLE ONLY helpdesk.recursos
     ADD CONSTRAINT recursos_cliente_id_fkey FOREIGN KEY (cliente_id) REFERENCES generales.terceros(id);
+
+ALTER TABLE ONLY compras.notas_credito_compra
+    ADD CONSTRAINT notas_credito_compra_proveedor_id_fkey FOREIGN KEY (proveedor_id) REFERENCES generales.terceros(id);
+
+ALTER TABLE ONLY compras.notas_credito_compra
+    ADD CONSTRAINT notas_credito_compra_receptor_id_fkey FOREIGN KEY (receptor_id) REFERENCES generales.terceros(id);
+
+ALTER TABLE ONLY compras.notas_credito_compra_items
+    ADD CONSTRAINT notas_credito_compra_items_producto_id_fkey FOREIGN KEY (producto_id) REFERENCES inventario.productos(id);
+
+ALTER TABLE ONLY compras.notas_credito_compra_items
+    ADD CONSTRAINT notas_credito_compra_items_gasto_id_fkey FOREIGN KEY (gasto_id) REFERENCES gastos.gastos(id) ON DELETE SET NULL;
+
+ALTER TABLE ONLY facturacion.notas_credito_venta
+    ADD CONSTRAINT notas_credito_venta_emisor_id_fkey FOREIGN KEY (emisor_id) REFERENCES generales.terceros(id);
+
+ALTER TABLE ONLY facturacion.notas_credito_venta
+    ADD CONSTRAINT notas_credito_venta_receptor_id_fkey FOREIGN KEY (receptor_id) REFERENCES generales.terceros(id);
+
+ALTER TABLE ONLY facturacion.notas_credito_venta_items
+    ADD CONSTRAINT notas_credito_venta_items_producto_id_fkey FOREIGN KEY (producto_id) REFERENCES inventario.productos(id);

@@ -70,7 +70,9 @@ CREATE TABLE facturacion.ventas (
     updated_at timestamp without time zone DEFAULT now(),
     saldo_pendiente numeric(18,2),
     observaciones text,
-    CONSTRAINT ventas_estado_check CHECK (((estado)::text = ANY (ARRAY[('recibida'::character varying)::text, ('pendiente_pago'::character varying)::text, ('pagada_parcial'::character varying)::text, ('pagada'::character varying)::text, ('anulada'::character varying)::text, ('rechazada'::character varying)::text])))
+    valor_notas_credito numeric(18,2) DEFAULT 0 NOT NULL,
+    CONSTRAINT ventas_estado_check CHECK (((estado)::text = ANY (ARRAY[('recibida'::character varying)::text, ('pendiente_pago'::character varying)::text, ('pagada_parcial'::character varying)::text, ('pagada'::character varying)::text, ('anulada'::character varying)::text, ('rechazada'::character varying)::text, ('nota_credito_total'::character varying)::text]))),
+    CONSTRAINT ventas_valor_nc_check CHECK ((valor_notas_credito <= valor_a_pagar))
 );
 CREATE TABLE facturacion.factura_archivos (
     id integer NOT NULL,
@@ -195,3 +197,115 @@ ALTER TABLE ONLY facturacion.ventas_items
     ADD CONSTRAINT factura_items_factura_id_fkey FOREIGN KEY (venta_id) REFERENCES facturacion.ventas(id) ON DELETE CASCADE;
 ALTER TABLE ONLY facturacion.factura_respuestas_dian
     ADD CONSTRAINT factura_respuestas_dian_factura_id_fkey FOREIGN KEY (factura_id) REFERENCES facturacion.ventas(id) ON DELETE CASCADE;
+
+-- ============================================================
+-- Notas crédito de venta (migración 29_notas_credito.sql)
+-- ============================================================
+
+CREATE SEQUENCE facturacion.notas_credito_venta_id_seq
+    AS integer START WITH 1 INCREMENT BY 1 NO MINVALUE NO MAXVALUE CACHE 1;
+
+CREATE TABLE facturacion.notas_credito_venta (
+    id integer NOT NULL DEFAULT nextval('facturacion.notas_credito_venta_id_seq'::regclass),
+    venta_id integer,
+    emisor_id integer NOT NULL,
+    receptor_id integer NOT NULL,
+    numero character varying(30) NOT NULL,
+    cude character varying(100),
+    tipo_nota_code character varying(5) DEFAULT '91'::character varying,
+    fecha_emision date NOT NULL,
+    hora_emision character varying(20),
+    moneda character varying(3) DEFAULT 'COP'::character varying,
+    motivo text,
+    response_code character varying(5),
+    response_description text,
+    ref_factura_numero character varying(30),
+    ref_factura_cude character varying(100),
+    valor_subtotal numeric(18,2) DEFAULT 0,
+    valor_impuestos numeric(18,2) DEFAULT 0,
+    valor_total numeric(18,2) NOT NULL,
+    estado character varying(20) DEFAULT 'sin_aplicar'::character varying NOT NULL,
+    observaciones text,
+    created_at timestamp without time zone DEFAULT now(),
+    updated_at timestamp without time zone DEFAULT now(),
+    CONSTRAINT notas_credito_venta_pkey PRIMARY KEY (id),
+    CONSTRAINT notas_credito_venta_cude_key UNIQUE (cude),
+    CONSTRAINT notas_credito_venta_estado_check CHECK (((estado)::text = ANY (ARRAY[('aplicada'::character varying)::text, ('sin_aplicar'::character varying)::text, ('anulada'::character varying)::text])))
+);
+ALTER SEQUENCE facturacion.notas_credito_venta_id_seq OWNED BY facturacion.notas_credito_venta.id;
+
+CREATE SEQUENCE facturacion.notas_credito_venta_items_id_seq
+    AS integer START WITH 1 INCREMENT BY 1 NO MINVALUE NO MAXVALUE CACHE 1;
+
+CREATE TABLE facturacion.notas_credito_venta_items (
+    id integer NOT NULL DEFAULT nextval('facturacion.notas_credito_venta_items_id_seq'::regclass),
+    nota_credito_id integer NOT NULL,
+    venta_item_id integer,
+    numero_linea integer NOT NULL,
+    descripcion text,
+    codigo_producto character varying(50),
+    cantidad numeric(18,6) NOT NULL,
+    unidad_medida character varying(10),
+    valor_unitario numeric(18,2) NOT NULL,
+    valor_linea numeric(18,2) NOT NULL,
+    producto_id integer,
+    CONSTRAINT notas_credito_venta_items_pkey PRIMARY KEY (id),
+    CONSTRAINT notas_credito_venta_items_linea_key UNIQUE (nota_credito_id, numero_linea)
+);
+ALTER SEQUENCE facturacion.notas_credito_venta_items_id_seq OWNED BY facturacion.notas_credito_venta_items.id;
+
+CREATE SEQUENCE facturacion.notas_credito_venta_impuestos_id_seq
+    AS integer START WITH 1 INCREMENT BY 1 NO MINVALUE NO MAXVALUE CACHE 1;
+
+CREATE TABLE facturacion.notas_credito_venta_impuestos (
+    id integer NOT NULL DEFAULT nextval('facturacion.notas_credito_venta_impuestos_id_seq'::regclass),
+    nota_credito_id integer NOT NULL,
+    tipo_impuesto character varying(10),
+    nombre_impuesto character varying(50),
+    porcentaje numeric(5,2) DEFAULT 0,
+    base_gravable numeric(18,2) DEFAULT 0,
+    valor numeric(18,2) DEFAULT 0,
+    CONSTRAINT notas_credito_venta_impuestos_pkey PRIMARY KEY (id)
+);
+ALTER SEQUENCE facturacion.notas_credito_venta_impuestos_id_seq OWNED BY facturacion.notas_credito_venta_impuestos.id;
+
+CREATE SEQUENCE facturacion.notas_credito_venta_archivos_id_seq
+    AS integer START WITH 1 INCREMENT BY 1 NO MINVALUE NO MAXVALUE CACHE 1;
+
+CREATE TABLE facturacion.notas_credito_venta_archivos (
+    id integer NOT NULL DEFAULT nextval('facturacion.notas_credito_venta_archivos_id_seq'::regclass),
+    nota_credito_id integer NOT NULL,
+    tipo_archivo character varying(20) DEFAULT 'xml_nota_credito'::character varying NOT NULL,
+    nombre_archivo character varying(255),
+    contenido_xml text,
+    hash_sha256 character varying(64),
+    created_at timestamp without time zone DEFAULT now(),
+    CONSTRAINT notas_credito_venta_archivos_pkey PRIMARY KEY (id)
+);
+ALTER SEQUENCE facturacion.notas_credito_venta_archivos_id_seq OWNED BY facturacion.notas_credito_venta_archivos.id;
+
+CREATE INDEX idx_nc_venta_factura ON facturacion.notas_credito_venta USING btree (venta_id);
+CREATE INDEX idx_nc_venta_estado ON facturacion.notas_credito_venta USING btree (estado);
+CREATE INDEX idx_nc_venta_items_nc ON facturacion.notas_credito_venta_items USING btree (nota_credito_id);
+CREATE INDEX idx_nc_venta_items_venta_item ON facturacion.notas_credito_venta_items USING btree (venta_item_id);
+CREATE INDEX idx_nc_venta_items_producto ON facturacion.notas_credito_venta_items USING btree (producto_id);
+CREATE INDEX idx_nc_venta_impuestos_nc ON facturacion.notas_credito_venta_impuestos USING btree (nota_credito_id);
+CREATE INDEX idx_nc_venta_archivos_nc ON facturacion.notas_credito_venta_archivos USING btree (nota_credito_id);
+
+CREATE TRIGGER trg_nc_venta_updated_at BEFORE UPDATE ON facturacion.notas_credito_venta FOR EACH ROW EXECUTE FUNCTION facturacion.fn_set_updated_at();
+CREATE TRIGGER trg_nc_venta_total AFTER INSERT OR UPDATE OR DELETE ON facturacion.notas_credito_venta FOR EACH ROW EXECUTE FUNCTION facturacion.fn_recalcular_total_nc();
+
+ALTER TABLE ONLY facturacion.notas_credito_venta
+    ADD CONSTRAINT notas_credito_venta_venta_id_fkey FOREIGN KEY (venta_id) REFERENCES facturacion.ventas(id) ON DELETE SET NULL;
+
+ALTER TABLE ONLY facturacion.notas_credito_venta_items
+    ADD CONSTRAINT notas_credito_venta_items_nota_credito_id_fkey FOREIGN KEY (nota_credito_id) REFERENCES facturacion.notas_credito_venta(id) ON DELETE CASCADE;
+
+ALTER TABLE ONLY facturacion.notas_credito_venta_items
+    ADD CONSTRAINT notas_credito_venta_items_venta_item_id_fkey FOREIGN KEY (venta_item_id) REFERENCES facturacion.ventas_items(id) ON DELETE SET NULL;
+
+ALTER TABLE ONLY facturacion.notas_credito_venta_impuestos
+    ADD CONSTRAINT notas_credito_venta_impuestos_nota_credito_id_fkey FOREIGN KEY (nota_credito_id) REFERENCES facturacion.notas_credito_venta(id) ON DELETE CASCADE;
+
+ALTER TABLE ONLY facturacion.notas_credito_venta_archivos
+    ADD CONSTRAINT notas_credito_venta_archivos_nota_credito_id_fkey FOREIGN KEY (nota_credito_id) REFERENCES facturacion.notas_credito_venta(id) ON DELETE CASCADE;
