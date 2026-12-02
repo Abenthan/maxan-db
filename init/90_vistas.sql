@@ -92,21 +92,32 @@ CREATE VIEW inventario.vw_utilidad_productos AS
             sum((e.cantidad * e.costo_unitario)) AS costo_adquisiciones
            FROM inventario.entradas e
           GROUP BY e.producto_id) compras ON ((compras.producto_id = p.id)))
-     LEFT JOIN ( SELECT s.producto_id,
+     LEFT JOIN ( SELECT vi.producto_id,
             (sum(vi.valor_linea) - COALESCE(sum(nc.valor_linea), (0)::numeric)) AS ingreso_ventas
-           FROM ((inventario.salidas s
-             JOIN facturacion.ventas_items vi ON ((vi.id = s.factura_item_id)))
+           FROM ((facturacion.ventas_items vi
+             JOIN facturacion.ventas v ON ((v.id = vi.venta_id)))
              LEFT JOIN ( SELECT nci.venta_item_id,
                     sum(nci.valor_linea) AS valor_linea
                    FROM (facturacion.notas_credito_venta_items nci
                      JOIN facturacion.notas_credito_venta n ON (((n.id = nci.nota_credito_id) AND ((n.estado)::text = 'aplicada'::text))))
+                  WHERE (nci.venta_item_id IS NOT NULL)
                   GROUP BY nci.venta_item_id) nc ON ((nc.venta_item_id = vi.id)))
-          GROUP BY s.producto_id) ventas ON ((ventas.producto_id = p.id)))
-     LEFT JOIN ( SELECT g.producto_id,
-            sum(g.valor_total) AS otros_costos
-           FROM gastos.gastos g
-          WHERE ((g.producto_id IS NOT NULL) AND (g.venta_item_id IS NULL) AND ((g.clasificacion)::text <> 'Suministros'::text))
-          GROUP BY g.producto_id) gastos_extra ON ((gastos_extra.producto_id = p.id)))
+          WHERE ((vi.producto_id IS NOT NULL) AND ((v.estado)::text <> ALL ((ARRAY['anulada'::character varying, 'rechazada'::character varying])::text[])))
+          GROUP BY vi.producto_id) ventas ON ((ventas.producto_id = p.id)))
+     LEFT JOIN ( SELECT costo.producto_id,
+            sum(costo.valor_total) AS otros_costos
+           FROM ( SELECT g.producto_id,
+                    g.valor_total
+                   FROM gastos.gastos g
+                     JOIN inventario.productos gp ON ((gp.id = g.producto_id))
+                  WHERE ((g.venta_item_id IS NULL) AND (((g.clasificacion)::text <> 'Suministros'::text) OR (NOT gp.inventariable)))
+                UNION ALL
+                 SELECT vi.producto_id,
+                    g.valor_total
+                   FROM (gastos.gastos g
+                     JOIN facturacion.ventas_items vi ON ((vi.id = g.venta_item_id)))
+                  WHERE (vi.producto_id IS NOT NULL)) costo
+          GROUP BY costo.producto_id) gastos_extra ON ((gastos_extra.producto_id = p.id)))
   ORDER BY p.nombre;
 
 CREATE VIEW cartera.vw_cartera_activa AS
