@@ -44,14 +44,29 @@ CREATE VIEW facturacion.vw_utilidad_items AS
     fi.descripcion,
     (fi.valor_linea - COALESCE(nc.valor_linea, (0)::numeric))::numeric(18,2) AS valor_linea,
     fi.producto_id,
-    COALESCE(v.valor_retencion_fuente, (0)::numeric) AS valor_retencion_fuente,
+    COALESCE(ret.retencion_linea, (0)::numeric) AS valor_retencion_fuente,
     COALESCE(sal.costo_inventario, (0)::numeric) AS costo_inventario,
     COALESCE(gd.costo_directo, (0)::numeric) AS costo_directo,
-    ((((fi.valor_linea - COALESCE(nc.valor_linea, (0)::numeric)) - COALESCE(sal.costo_inventario, (0)::numeric)) - COALESCE(gd.costo_directo, (0)::numeric)) - COALESCE(v.valor_retencion_fuente, (0)::numeric)) AS utilidad,
+    ((((fi.valor_linea - COALESCE(nc.valor_linea, (0)::numeric)) - COALESCE(sal.costo_inventario, (0)::numeric)) - COALESCE(gd.costo_directo, (0)::numeric)) - COALESCE(ret.retencion_linea, (0)::numeric)) AS utilidad,
     fi.valor_linea AS valor_linea_bruto,
     COALESCE(nc.valor_linea, (0)::numeric) AS valor_notas_credito
-   FROM ((((facturacion.ventas_items fi
+   FROM (((((facturacion.ventas_items fi
      JOIN facturacion.ventas v ON ((v.id = fi.venta_id)))
+     LEFT JOIN ( SELECT p.id,
+            (CASE WHEN (p.total = (0)::numeric)
+                  THEN (round(((p.retencion * (p.n_acum)::numeric) / (p.n)::numeric), 2) - round(((p.retencion * ((p.n_acum - 1))::numeric) / (p.n)::numeric), 2))
+                  ELSE (round(((p.retencion * p.acum) / p.total), 2) - round(((p.retencion * (p.acum - p.valor_linea)) / p.total), 2))
+             END)::numeric(18,2) AS retencion_linea
+           FROM ( SELECT i.id,
+                    i.valor_linea,
+                    COALESCE(vv.valor_retencion_fuente, (0)::numeric) AS retencion,
+                    sum(i.valor_linea) OVER (PARTITION BY i.venta_id) AS total,
+                    sum(i.valor_linea) OVER (PARTITION BY i.venta_id ORDER BY i.numero_linea, i.id) AS acum,
+                    count(*) OVER (PARTITION BY i.venta_id) AS n,
+                    row_number() OVER (PARTITION BY i.venta_id ORDER BY i.numero_linea, i.id) AS n_acum
+                   FROM (facturacion.ventas_items i
+                     JOIN facturacion.ventas vv ON ((vv.id = i.venta_id)))
+                  WHERE (COALESCE(vv.valor_retencion_fuente, (0)::numeric) <> (0)::numeric)) p) ret ON ((ret.id = fi.id)))
      LEFT JOIN ( SELECT salidas.factura_item_id,
             sum(salidas.costo_total) AS costo_inventario
            FROM inventario.salidas
