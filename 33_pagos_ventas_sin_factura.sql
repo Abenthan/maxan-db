@@ -21,12 +21,16 @@
 --      y lo aplica a la venta (el trigger deja saldo 0 y estado 'pagada').
 --   Es idempotente: si se corre otra vez no encuentra ventas pendientes.
 --
--- Cómo correrlo:
---   1) Backup:   pg_dump -U maxan_user -d maxan_erp -Fc -f backups/pre-pagos-ventas-sin-factura.dump
---   2) Simular (muestra la lista y hace ROLLBACK, no cambia nada):
---        psql -U maxan_user -d maxan_erp -v ON_ERROR_STOP=1 -f 33_pagos_ventas_sin_factura.sql
---   3) Aplicar de verdad:
---        psql -U maxan_user -d maxan_erp -v ON_ERROR_STOP=1 -v aplicar=1 -f 33_pagos_ventas_sin_factura.sql
+-- Cómo correrlo (SQL normal: sirve en DBeaver o en psql):
+--   1) Hacer backup de la base de datos.
+--   2) SIMULAR: ejecutar el script completo tal como está
+--      (DBeaver: "Ejecutar script", Alt+X, con Auto-commit activado).
+--      Termina en ROLLBACK, así que no guarda nada. Revisar los resultados:
+--        - lista de ventas a pagar, y cantidad / total
+--        - "números repetidos" y "siguen con saldo" deben salir vacíos
+--   3) APLICAR: cambiar la última línea  ROLLBACK;  por  COMMIT;  y ejecutar
+--      el script completo otra vez.
+--   Si algo falla a mitad, ejecutar  ROLLBACK;  antes de reintentar.
 -- ============================================================
 
 BEGIN;
@@ -55,13 +59,13 @@ WHERE v.cufe IS NULL
   AND v.estado NOT IN ('anulada', 'rechazada', 'nota_credito_total')
   AND COALESCE(v.saldo_pendiente, 0) > 0;
 
-\echo
-\echo '=== Ventas sin factura a las que se les registrará el pago ==='
+-- Resultado: ventas sin factura a las que se les registrará el pago
 SELECT c.id AS venta_id, c.numero_completo, c.fecha_emision, t.razon_social AS cliente, c.saldo_pendiente AS valor
 FROM _ventas_contado c
 LEFT JOIN generales.terceros t ON t.id = c.receptor_id
 ORDER BY c.fecha_emision, c.id;
 
+-- Resultado: cantidad y total
 SELECT count(*) AS cantidad, COALESCE(sum(saldo_pendiente), 0) AS total FROM _ventas_contado;
 
 -- 3. Pagos + aplicaciones (uno por venta; se enlaza por id de venta, no por número,
@@ -83,22 +87,18 @@ BEGIN
   END LOOP;
 END $$;
 
--- 4. Verificación: no debe quedar ninguna venta sin factura con saldo
---    y no debe haber números VEN… repetidos (si los hay, re-sincronizar facturacion.ventas_manual_seq)
-\echo
-\echo '=== Números de venta repetidos (debe estar vacío) ==='
-SELECT numero_completo, count(*) FROM facturacion.ventas WHERE cufe IS NULL GROUP BY 1 HAVING count(*) > 1;
+-- 4. Verificación
+-- Resultado: números de venta repetidos (debe estar vacío; si no, re-sincronizar facturacion.ventas_manual_seq)
+SELECT numero_completo, count(*) AS veces
+FROM facturacion.ventas WHERE cufe IS NULL GROUP BY 1 HAVING count(*) > 1;
 
-\echo
-\echo '=== Ventas sin factura que siguen con saldo (debe estar vacío) ==='
+-- Resultado: ventas sin factura que siguen con saldo (debe estar vacío)
 SELECT v.id, v.numero_completo, v.estado, v.saldo_pendiente
 FROM facturacion.ventas v
 WHERE v.cufe IS NULL AND v.estado NOT IN ('anulada', 'rechazada') AND COALESCE(v.saldo_pendiente, 0) > 0;
 
-\if :{?aplicar}
-COMMIT;
-\echo '>>> APLICADO: pagos registrados.'
-\else
+-- ============================================================
+-- SIMULACIÓN por defecto: no guarda nada.
+-- Para APLICAR cambie la siguiente línea por:   COMMIT;
+-- ============================================================
 ROLLBACK;
-\echo '>>> SIMULACIÓN: no se guardó nada. Para aplicar agregue -v aplicar=1'
-\endif
