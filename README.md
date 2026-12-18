@@ -91,6 +91,9 @@ Ya aplicada en los 3 proyectos:
   permisos `helpdesk.*`). `usuarios.roles.externo` marca los roles de cliente (Cliente
   Tienda, Cliente Helpdesk): se combinan entre sí, nunca con roles internos. Ya en `init/` y `seeds/`; para BD existentes aplicar
   `35_portal_soporte_clientes.sql` (backup antes en producción).
+  **Estado 2026-12-18**: aplicada en dev; en producción **no** están aplicadas ni la 35
+  ni la 28 (la 29–34 sí). Se aplican al desplegar el portal (guía en
+  `../maxan-soporte/README.md`).
 - Los `db/` locales de `maxan-erp`, `maxan-auth` y `maxan-tienda` fueron **eliminados**
   de los repos; el del ERP quedó archivado como referencia en `legacy/`.
 
