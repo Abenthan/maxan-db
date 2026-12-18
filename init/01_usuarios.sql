@@ -97,7 +97,9 @@ CREATE TABLE usuarios.usuarios (
     apellidos character varying(255) NOT NULL,
     activo boolean DEFAULT true,
     created_at timestamp with time zone DEFAULT now(),
-    updated_at timestamp with time zone DEFAULT now()
+    updated_at timestamp with time zone DEFAULT now(),
+    tercero_id integer,
+    contacto_id integer
 );
 CREATE SEQUENCE usuarios.usuarios_id_seq
     AS integer
@@ -161,6 +163,7 @@ ALTER TABLE ONLY usuarios.usuarios_roles
     ADD CONSTRAINT usuarios_roles_pkey PRIMARY KEY (usuario_id, rol_id);
 ALTER TABLE ONLY usuarios.usuarios
     ADD CONSTRAINT usuarios_username_key UNIQUE (username);
+CREATE INDEX idx_usuarios_tercero_id ON usuarios.usuarios USING btree (tercero_id);
 CREATE INDEX idx_sesiones_token_hash ON usuarios.sesiones USING btree (token_hash);
 CREATE INDEX idx_sesiones_usuario_id ON usuarios.sesiones USING btree (usuario_id);
 CREATE INDEX idx_password_reset_tokens_usuario ON usuarios.password_reset_tokens USING btree (usuario_id, created_at DESC);

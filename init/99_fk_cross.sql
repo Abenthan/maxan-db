@@ -107,3 +107,7 @@ ALTER TABLE ONLY facturacion.notas_credito_venta
 
 ALTER TABLE ONLY facturacion.notas_credito_venta_items
     ADD CONSTRAINT notas_credito_venta_items_producto_id_fkey FOREIGN KEY (producto_id) REFERENCES inventario.productos(id);
+ALTER TABLE ONLY usuarios.usuarios
+    ADD CONSTRAINT usuarios_tercero_id_fkey FOREIGN KEY (tercero_id) REFERENCES generales.terceros(id) ON DELETE SET NULL;
+ALTER TABLE ONLY usuarios.usuarios
+    ADD CONSTRAINT usuarios_contacto_id_fkey FOREIGN KEY (contacto_id) REFERENCES generales.contactos(id) ON DELETE SET NULL;

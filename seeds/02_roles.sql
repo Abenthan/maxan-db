@@ -13,3 +13,7 @@ VALUES
     (4, 'Tecnico',        'Soporte tecnico'),
     (5, 'Cliente Tienda', 'Cliente registrado de la tienda web')
 ON CONFLICT (nombre) DO NOTHING;
+
+INSERT INTO usuarios.roles (nombre, descripcion)
+VALUES ('Cliente Helpdesk', 'Usuario de una empresa cliente: portal de soporte, solo datos de su empresa')
+ON CONFLICT (nombre) DO NOTHING;

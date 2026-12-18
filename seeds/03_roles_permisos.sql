@@ -64,3 +64,14 @@ FROM usuarios.roles r
 JOIN usuarios.permisos p ON p.codigo IN ('tienda.perfil', 'tienda.pedidos')
 WHERE r.nombre = 'Cliente Tienda'
 ON CONFLICT (rol_id, permiso_id) DO NOTHING;
+
+-- Cliente Helpdesk (portal soporte.maxansistemas.com; sin permisos helpdesk.*)
+INSERT INTO usuarios.roles_permisos (rol_id, permiso_id)
+SELECT r.id, p.id
+FROM usuarios.roles r
+JOIN usuarios.permisos p ON p.codigo IN (
+    'soporte.acceso','soporte.casos.ver','soporte.casos.crear',
+    'soporte.casos.comentar','soporte.recursos.ver','soporte.reportes.ver'
+)
+WHERE r.nombre = 'Cliente Helpdesk'
+ON CONFLICT (rol_id, permiso_id) DO NOTHING;

@@ -85,6 +85,11 @@ Ya aplicada en los 3 proyectos:
 - **Auth** `maxan-auth` y **Tienda** `maxan-tienda`: ya **no** traen `db/` propio; comparten
   el de aquí. Auth reutiliza `usuarios.sesiones` y, desde WP-21, `usuarios.password_reset_tokens` (ambas en `init/01_usuarios.sql`; para BD existentes aplicar `28_password_reset_tokens.sql`). Tienda
   aporta `init/09_tienda.sql` (schema `tienda`).
+- **Portal de soporte** (`soporte.maxansistemas.com`): `usuarios.usuarios.tercero_id`
+  (empresa cliente fija del usuario, FK `generales.terceros`) y `contacto_id`
+  (FK `generales.contactos`), permisos `soporte.*` y rol **Cliente Helpdesk** (sin
+  permisos `helpdesk.*`). Ya en `init/` y `seeds/`; para BD existentes aplicar
+  `35_portal_soporte_clientes.sql` (backup antes en producción).
 - Los `db/` locales de `maxan-erp`, `maxan-auth` y `maxan-tienda` fueron **eliminados**
   de los repos; el del ERP quedó archivado como referencia en `legacy/`.
 

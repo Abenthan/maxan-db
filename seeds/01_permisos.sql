@@ -38,3 +38,14 @@ VALUES
     (2605, 'tienda.pedidos',           'Ver y gestionar pedidos',               'Puede ver y gestionar sus pedidos de la tienda', 'Tienda'),
     (2606, 'tienda.gestionar',         'Gestionar productos de la tienda',      'Puede ver, crear y editar productos en venta de la tienda', 'Tienda')
 ON CONFLICT (codigo) DO NOTHING;
+
+-- Portal de soporte para clientes (migración 35). Sin id explícito.
+INSERT INTO usuarios.permisos (codigo, nombre, descripcion, modulo)
+VALUES
+    ('soporte.acceso',         'Acceso al portal de soporte',  'Puede ingresar a soporte.maxansistemas.com',          'Soporte'),
+    ('soporte.casos.ver',      'Ver casos de su empresa',      'Puede ver los casos de soporte de su empresa',        'Soporte'),
+    ('soporte.casos.crear',    'Crear casos',                  'Puede crear casos de soporte para su empresa',        'Soporte'),
+    ('soporte.casos.comentar', 'Comentar casos',               'Puede agregar comentarios a los casos de su empresa', 'Soporte'),
+    ('soporte.recursos.ver',   'Ver recursos de su empresa',   'Puede ver los equipos y servicios de su empresa',     'Soporte'),
+    ('soporte.reportes.ver',   'Ver reportes de su empresa',   'Puede ver los reportes de casos de su empresa',       'Soporte')
+ON CONFLICT (codigo) DO NOTHING;
