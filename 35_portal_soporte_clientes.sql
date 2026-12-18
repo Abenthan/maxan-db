@@ -8,6 +8,8 @@
 --   se registran los casos que el usuario crea desde el portal.
 -- - Permisos soporte.* y rol "Cliente Helpdesk" (sin permisos helpdesk.*:
 --   no puede usar la API interna del ERP).
+-- - usuarios.roles.externo: marca los roles de cliente (Cliente Tienda,
+--   Cliente Helpdesk). Se combinan entre sí pero nunca con roles internos.
 --
 -- Idempotente. Ejecutar en BD existentes (dev: maxan_db_dev / prod: maxan_erp)
 -- con backup previo en producción.
@@ -61,5 +63,12 @@ JOIN usuarios.permisos p ON p.codigo IN (
 )
 WHERE r.nombre = 'Cliente Helpdesk'
 ON CONFLICT (rol_id, permiso_id) DO NOTHING;
+
+-- 4) Roles de cliente (externos) vs. roles internos del equipo Maxan
+ALTER TABLE usuarios.roles ADD COLUMN IF NOT EXISTS externo boolean NOT NULL DEFAULT false;
+COMMENT ON COLUMN usuarios.roles.externo IS
+    'Rol de cliente (tienda, portal de soporte): sin acceso al ERP; se combina solo con otros roles externos';
+UPDATE usuarios.roles SET externo = true
+WHERE nombre IN ('Cliente Tienda', 'Cliente Helpdesk') AND externo = false;
 
 COMMIT;

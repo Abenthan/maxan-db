@@ -17,3 +17,7 @@ ON CONFLICT (nombre) DO NOTHING;
 INSERT INTO usuarios.roles (nombre, descripcion)
 VALUES ('Cliente Helpdesk', 'Usuario de una empresa cliente: portal de soporte, solo datos de su empresa')
 ON CONFLICT (nombre) DO NOTHING;
+
+-- Roles de cliente (externos): se combinan entre sí, nunca con roles internos.
+UPDATE usuarios.roles SET externo = true
+WHERE nombre IN ('Cliente Tienda', 'Cliente Helpdesk') AND externo = false;

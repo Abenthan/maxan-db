@@ -58,8 +58,10 @@ CREATE TABLE usuarios.roles (
     id integer NOT NULL,
     nombre character varying(100) NOT NULL,
     descripcion text,
-    created_at timestamp with time zone DEFAULT now()
+    created_at timestamp with time zone DEFAULT now(),
+    externo boolean DEFAULT false NOT NULL
 );
+COMMENT ON COLUMN usuarios.roles.externo IS 'Rol de cliente (tienda, portal de soporte): sin acceso al ERP; se combina solo con otros roles externos';
 CREATE SEQUENCE usuarios.roles_id_seq
     AS integer
     START WITH 1

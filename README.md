@@ -88,7 +88,8 @@ Ya aplicada en los 3 proyectos:
 - **Portal de soporte** (`soporte.maxansistemas.com`): `usuarios.usuarios.tercero_id`
   (empresa cliente fija del usuario, FK `generales.terceros`) y `contacto_id`
   (FK `generales.contactos`), permisos `soporte.*` y rol **Cliente Helpdesk** (sin
-  permisos `helpdesk.*`). Ya en `init/` y `seeds/`; para BD existentes aplicar
+  permisos `helpdesk.*`). `usuarios.roles.externo` marca los roles de cliente (Cliente
+  Tienda, Cliente Helpdesk): se combinan entre sí, nunca con roles internos. Ya en `init/` y `seeds/`; para BD existentes aplicar
   `35_portal_soporte_clientes.sql` (backup antes en producción).
 - Los `db/` locales de `maxan-erp`, `maxan-auth` y `maxan-tienda` fueron **eliminados**
   de los repos; el del ERP quedó archivado como referencia en `legacy/`.
